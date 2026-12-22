@@ -1,0 +1,193 @@
+﻿@page "/"
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using Syncfusion.Blazor.DataForm
+@using Syncfusion.Blazor.Inputs
+@using Syncfusion.Blazor.Buttons
+@using Syncfusion.Blazor.DropDowns
+
+<h3>DataForm Custom Conditional Validation</h3>
+
+<SfDataForm ID="IntakeForm"
+            Model="@IntakeItem"
+            ColumnCount="6"
+            ColumnSpacing="20px"
+            EnableFloatingLabel="true">
+
+    <FormValidator>
+        <DataAnnotationsValidator />
+    </FormValidator>
+
+    <FormItems>
+
+        @* Standard Required Validation *@
+
+        <FormItem Field="@nameof(IntakeModel.CustomerName)"
+                  ColumnSpan="3" />
+
+        <FormItem Field="@nameof(IntakeModel.OpportunityName)"
+                  ColumnSpan="3" />
+
+        @* Contract Type *@
+
+        <FormItem Field="@nameof(IntakeModel.ContractTypeCode)"
+                  ColumnSpan="3">
+            <Template>
+                <SfAutoComplete TValue="string"
+                                TItem="ContractTypeItem"
+                                Placeholder="Contract Type"
+                                DataSource="@ContractTypes"
+                                @bind-Value="IntakeItem.ContractTypeCode"
+                                FloatLabelType="FloatLabelType.Auto"
+                                AllowCustom="false"
+                                ShowPopupButton="true">
+
+                    <AutoCompleteFieldSettings Value="@nameof(ContractTypeItem.Code)"
+                                               Text="@nameof(ContractTypeItem.Name)" />
+
+                </SfAutoComplete>
+            </Template>
+        </FormItem>
+
+        @* Scenario 1: Conditional Other Cost Elements *@
+
+        <FormItem Field="@nameof(IntakeModel.OtherCostElements)"
+                  ColumnSpan="3">
+            <Template>
+                @if (ShowOtherCostElements)
+                {
+                    <SfTextArea @bind-Value="IntakeItem.OtherCostElements"
+                                Placeholder="Other Cost Elements"
+                                RowCount="1"
+                                MaxLength="500"
+                                FloatLabelType="FloatLabelType.Auto" />
+                }
+            </Template>
+        </FormItem>
+
+        @* Existing Contract Checkbox *@
+
+        <FormItem Field="@nameof(IntakeModel.ExistingContract)"
+                  LabelText="Existing Contract"
+                  EditorType="FormEditorType.Checkbox"
+                  ColumnSpan="1" />
+
+        @* Scenario 2: Conditional Existing Contract Id *@
+
+        <FormItem Field="@nameof(IntakeModel.ExistingContractId)"
+                  ColumnSpan="2">
+            <Template>
+                @if (IntakeItem.ExistingContract)
+                {
+                    <SfTextBox @bind-Value="IntakeItem.ExistingContractId"
+                               Placeholder="Existing Contract Id"
+                               FloatLabelType="FloatLabelType.Auto" />
+                }
+            </Template>
+        </FormItem>
+
+    </FormItems>
+
+    <FormButtons>
+        <SfButton Content="Submit"
+                  IsPrimary="true"
+                  Type="Submit" />
+    </FormButtons>
+
+</SfDataForm>
+
+@code {
+
+    private IntakeModel IntakeItem = new();
+
+    private bool ShowOtherCostElements =>
+        IntakeItem.ContractTypeCode == "OTHER";
+
+    private List<ContractTypeItem> ContractTypes = new()
+    {
+        new ContractTypeItem { Code = "NEW", Name = "New" },
+        new ContractTypeItem { Code = "OTHER", Name = "Other" }
+    };
+
+    public class ContractTypeItem
+    {
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+    }
+
+    public class IntakeModel
+    {
+        [Display(Name = "Customer")]
+        [Required(ErrorMessage = "Please select a Customer Name.")]
+        public string CustomerName { get; set; } = string.Empty;
+
+        [Display(Name = "Opportunity Name")]
+        [Required(ErrorMessage = "The Opportunity Name field is required.")]
+        public string OpportunityName { get; set; } = string.Empty;
+
+        [Display(Name = "Contract Type")]
+        public string ContractTypeCode { get; set; } = string.Empty;
+
+        [Display(Name = "Other Cost Elements")]
+        [RequiredIf(nameof(ContractTypeCode), "OTHER",
+            ErrorMessage = "Other Cost Elements are required when Contract Type is OTHER.")]
+        public string OtherCostElements { get; set; } = string.Empty;
+
+        [Display(Name = "Existing Contract")]
+        public bool ExistingContract { get; set; }
+
+        [Display(Name = "Existing Contract Id")]
+        [RequiredIf(nameof(ExistingContract), true,
+            ErrorMessage = "Existing Contract Id is required when Existing Contract is selected.")]
+        public string ExistingContractId { get; set; } = string.Empty;
+    }
+
+    [AttributeUsage(AttributeTargets.Property, AllowMultiple = false)]
+    public sealed class RequiredIfAttribute : ValidationAttribute
+    {
+        public string OtherProperty { get; }
+
+        public object OtherPropertyValue { get; }
+
+        public bool RequireWhenMatch { get; }
+
+        public RequiredIfAttribute(
+            string otherProperty,
+            object otherValue,
+            bool requireWhenMatch = true)
+        {
+            OtherProperty = otherProperty;
+            OtherPropertyValue = otherValue;
+            RequireWhenMatch = requireWhenMatch;
+        }
+
+        protected override ValidationResult? IsValid(
+            object? value,
+            ValidationContext context)
+        {
+            var otherProperty = context.ObjectType
+                .GetProperty(OtherProperty);
+
+            var otherValue = otherProperty?
+                .GetValue(context.ObjectInstance);
+
+            bool condition = RequireWhenMatch
+                ? Equals(otherValue, OtherPropertyValue)
+                : !Equals(otherValue, OtherPropertyValue);
+
+            if (condition &&
+                string.IsNullOrWhiteSpace(value?.ToString()))
+            {
+                Console.WriteLine(
+                    $"This field is required when {OtherProperty} is {OtherPropertyValue}.");
+
+                // FIX: Associate the validation error with the correct field.
+                return new ValidationResult(
+                    FormatErrorMessage(context.DisplayName),
+                    new[] { context.MemberName! });
+            }
+
+            return ValidationResult.Success;
+        }
+    }
+}
