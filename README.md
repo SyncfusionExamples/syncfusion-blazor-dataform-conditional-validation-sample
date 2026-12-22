@@ -1,4 +1,4 @@
-# syncfusion-blazor-dataform-conditional-validation-sample
+# Syncfusion Blazor DataForm Conditional Validation Sample
 
 A **Blazor Web App** that shows how to validate conditional fields in the **Syncfusion Blazor DataForm**. The sample uses a custom `RequiredIf` validation attribute. It also shows how to display the validation message for a field that uses a `FormItem` template. Built with .NET 10 and Interactive Server rendering.
 
